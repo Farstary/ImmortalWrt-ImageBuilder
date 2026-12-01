@@ -4,40 +4,6 @@
 # ============= 但此文件也可以处理仓库内的软件去留 本质上是做了一个PACKAGES字符串的拼接 ================
 #
 # ---------------------------------------------------------------
-# 2026-10 修订说明（七份 apk 索引 + 上游 Makefile 依赖逐条核对）
-# 核对对象: https://downloads.immortalwrt.org/releases/25.12.2/
-#   packages/aarch64_cortex-a53/{base,luci,packages,routing,telephony}/index.json
-#   targets/mediatek/filogic/kmods/6.12.103-1-b5b7729ffbba3ecdd83f339de8fadfb8/index.json
-#   targets/mediatek/filogic/packages/index.json   <-- 第 7 份：target 专属包，最容易漏查
-# 合计 11376 个包名（七份索引合并去重）。
-#
-#
-#
-# 【依赖闭包已核 2026-10】本文件启用的包，其 Makefile DEPENDS 全部可解析：
-#   iptables / ip6tables / ip / miniupnpd / nftables 是"虚拟包"（索引里搜不到这个名字），
-#   分别由 iptables-nft(1.8.10-r3) / ip6tables-nft(1.8.10-r3) / ip-tiny|ip-full /
-#   miniupnpd-nftables(2.3.9-r1) / nftables-json|nftables-nojson(1.1.6-r2) 通过 PROVIDES 提供。
-#   它们**真实存在**（在 target 专属索引里），旧版笔记误判为"已移除"。因此：
-#     mwan3 的 "+iptables +IPV6:ip6tables"、luci-app-upnp 的 "+miniupnpd" 会自动拉入。
-#   ip6tables 是条件依赖：构建配置必须 CONFIG_IPV6=y（ImmortalWrt 默认开启）才会被拉进来，
-#   要 IPv6 多拨务必确认这一项，否则 mwan3 的 rtmon_ipv6/ip6tables 规则整段不会启动。
-#   miniupnpd-nftables 则必须显式保留，否则 apk 可能在 iptables/nftables 两个变体之间任选。
-#
-# 【25.12.2 的 FullCone 是内核/fw4 原生能力，不是 turboacc】
-#   firewall4 的 Makefile DEPENDS 里就有 +kmod-nft-fullcone；
-#   ImmortalWrt 还打了 001-firewall4-add-support-for-fullcone-nat.patch，
-#   在 /etc/config/firewall 的 defaults 里新增 fullcone / fullcone6 两个开关（并默认 flow_offloading=1）。
-#   所以：不需要 luci-app-turboacc，也不需要手写 nft 规则，见 docs/04-加速-BBR-FullCone-offload.md。
-#
-# 想再加包之前，先自查一遍（把 <包名> 换掉）：
-#   B=https://downloads.immortalwrt.org/releases/25.12.2
-#   for f in packages/aarch64_cortex-a53/{base,luci,packages,routing,telephony}/index.json \
-#            targets/mediatek/filogic/kmods/6.12.103-1-b5b7729ffbba3ecdd83f339de8fadfb8/index.json \
-#            targets/mediatek/filogic/packages/index.json; do
-#     curl -s "$B/$f"
-#   done | grep -o '"<包名>":"[^"]*"'
-# 能查到版本号才允许写进本文件。
-# ---------------------------------------------------------------
 
 # 首页和网络向导(注意此插件依赖于istore商店 若集成它 则连同集成了istore商店)
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-quickstart-zh-cn"
@@ -66,17 +32,6 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn"
 # 任务设置 by sirpdboy
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-taskplan luci-i18n-taskplan-zh-cn"
 
-# MosDNS —— 关键修正（2026-10）：
-#   1) 官方源只有 mosdns 5.3.3-r1 内核包，**没有** luci-app-mosdns / luci-i18n-mosdns-zh-cn，
-#      原脚本启用后云端编译必然失败，已注释。
-#   2) 包里自带的 /etc/mosdns/config.yaml 是 v4 格式（data_providers / fast_forward / servers），
-#      而 mosdns 5.3.3 只认 v5 格式（log / include / plugins / api），且用 viper+mapstructure
-#      ErrorUnused=true 加载，遇到未知键会直接报 “failed to unmarshal config”。
-#      => 装完必须替换成 v5 格式配置，否则服务起不来。完整配置见
-#      docs/02-DNS架构-MosDNS分流+ADG去广告.md
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES mosdns"
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-mosdns luci-i18n-mosdns-zh-cn"
-
 # 仓库内代理相关apk
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-nikki-zh-cn"
 #luci-app-openvpn-server 配置文件存在bug 因此请勿集成 避免报错 但你可以集成luci-i18n-openvpn-zh-cn
@@ -102,7 +57,7 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES zerotier luci-app-zerotier luci-i18n-zerotier-
 # 文件管理
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-filebrowser-go-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-filebrowser-zh-cn"
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-filemanager-zh-cn"
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-filemanager luci-i18n-filemanager-zh-cn"
 # 网络唤醒
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-wol luci-i18n-wol-zh-cn etherwake"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-timewol-zh-cn"
@@ -110,48 +65,22 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-filemanager-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-commands-zh-cn"
 
 # ============= 红米AX6000 (MT7986) 自定义需求（从 24.10.6 迁移） =============
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-bonding kmod-vrf proto-bonding ip-full"
+# DNS。沿用 profile 中的 dnsmasq 或 dnsmasq-full，保留 DHCP 和 PPPoE。
+# ADG :53 → MosDNS :5335；dnsmasq :54 处理本地查询；Nikki DNS :1053 处理代理查询。
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES adguardhome luci-app-adguardhome mosdns"
+# 需要 MosDNS 图形配置且当前源能同时提供匹配的包时启用；选择自定义配置，关闭自动 DNS 接管。
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-mosdns luci-i18n-mosdns-zh-cn"
+# Nikki 使用包依赖声明选择兼容的 Mihomo 核心。确认最终 manifest 包含核心、fw4 和接管所需模块。
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES nikki luci-app-nikki luci-i18n-nikki-zh-cn ip-full"
+# L2TPv2 客户端。运行时仍要建立 netifd 接口、路由及 Nikki 的节点绑定。
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES ppp-mod-pppoe"
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-proto-ppp xl2tpd ppp ppp-mod-pppol2tp kmod-l2tp kmod-l2tp-ip kmod-pppol2tp"
 
-# OpenClash（24.10 → nftables 专用）
-#经考虑在直接在PC上运行收益比较高
-#CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-openclash -dnsmasq dnsmasq-full bash curl ca-bundle ip-full ruby ruby-yaml kmod-tun kmod-inet-diag unzip kmod-nft-tproxy luci-compat luci luci-base"
-
-# ZeroTier（保留）
-# 已在上面“内网穿透”区域启用：zerotier luci-app-zerotier luci-i18n-zerotier-zh-cn
-
-# Syncdial + mwan3（25.12.2 全部在官方源，kmod-macvlan 在 filogic kmods 索引中存在）
-# luci-app-syncdial 2.0-r25 / luci-app-mwan3 26.236.50544~cb5d434 / kmod-macvlan 6.12.103-r1
-# 注意：syncdial 的 genwancfg 给每个 vwan 写死 mwan3.<if>.family=ipv4，
-#       IPv6 多拨必须按 docs/03 手工补 wan6 段（不是 mwan3 不支持 IPv6，是脚本没生成）。
-#CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-syncdial kmod-macvlan luci-app-mwan3 luci-i18n-mwan3-zh-cn"
-
-# MWAN3 的兼容层（必须保留）
-# mwan3 2.12.0 的 lib/mwan3/common.sh 里是 IPT4="iptables -t mangle -w" / IPT6="ip6tables -t mangle -w"，
-# 全脚本没有 nft 命令 —— 它是 **iptables(mangle) + ipset** 实现，靠 iptables-nft 兼容层落到 nft 表
-# （nft list ruleset 里能看到 table ip mangle / table ip6 mangle）。
-# 所以：既不能删 iptables-nft/ip6tables-nft，也不要按“纯 nft”思路手工改写 mwan3 规则。
+#CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-bonding kmod-vrf proto-bonding ip-full"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES iptables-nft ip6tables-nft"
 
 # BBR（保留，25.12 建议显式带上 fq 调度器）
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-tcp-bbr kmod-sched"
-
-# Turbo ACC + Full Cone
-# 结论（有据可查）：
-#   1) 25.12.2 官方源没有 luci-app-turboacc / luci-app-turboacc-mtk，它们一直属于
-#      lean 等第三方 feed；而且 mufeng05/turboacc 这类能上 25.12 的版本是**内核源码补丁**
-#      （add_turboacc.sh 直接改源码树），不是 feed 里的 apk，CUSTOM_PACKAGES 写不进去。
-#   2) 25.12 的 FullCone 已由 ImmortalWrt 的 firewall4 补丁原生支持：
-#      /etc/config/firewall 的 config defaults 里 option fullcone / option fullcone6，
-#      内核侧由 firewall4 依赖的 kmod-nft-fullcone 提供（LuCI 防火墙“常规设置”里的
-#      Enable FullCone NAT 复选框，仅当 /sys/module/nft_fullcone 存在时才显示）。
-#      => 不需要 turboacc，也不要再手写 nft fullcone 规则。
-#CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-turboacc kmod-nft-fullcone"
-#CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-turboacc-mtk"
-
-# 原生软件/硬件流量分载：先于多拨、代理、策略路由测试；不等于启用硬件加速
-# kmod-nft-offload 提供 flowtable，kmod-nft-fullcone 提供 fullcone 表达式；
-# 后者其实已由 firewall4 依赖自动带入，这里显式写一遍只为让 diff 更清楚。
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-nft-offload kmod-nft-fullcone"
 
 # SmartDNS —— 建议注释掉，避免与 MosDNS / OpenClash 的 DNS 控制冲突
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn"
@@ -160,7 +89,6 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-nft-offload kmod-nft-fullcone"
 # U-Boot Mod 下不要盲目使用高级重启的分区切换功能
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-advanced-reboot luci-i18n-advanced-reboot-zh-cn"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-arpbind luci-i18n-arpbind-zh-cn"
-# wol 已在上面“网络唤醒”区域统一启用
 
 # 诊断插件（可选）：不会增加物理带宽，但有助于定位低于 500Mbps 的问题
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-nlbwmon luci-i18n-nlbwmon-zh-cn"
@@ -170,15 +98,6 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-fastnet fastnet luci-i18n-fastnet-zh-
 
 # KMS 服务器（vlmcsd）
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES vlmcsd luci-app-vlmcsd luci-i18n-vlmcsd-zh-cn luci-lua-runtime"
-
-# ============= AdGuard Home 去广告 / DNS 过滤 =============
-# 核心 + LuCI 界面（25.12.2 官方源：adguardhome 0.107.76-r1 / luci-app-adguardhome 26.236.50544~cb5d434）
-# 依赖说明：luci-app-adguardhome 的 EXTRA_DEPENDS 要求 adguardhome >= 0.107.73-r3，官方索引正好满足；
-# libcares 等动态库由 apk 自动依赖解析，无需手工写死（写死反而在换源时容易失败）。
-# 运行形态（已核 adguardhome.init）：procd + ujail  jailed，
-#   uci 配置 /etc/config/adguardhome 的 config 段，config_file=/etc/adguardhome/adguardhome.yaml，
-#   work_dir=/var/lib/adguardhome，启动命令带 --logfile syslog --no-check-update。
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES adguardhome luci-app-adguardhome"
 
 # ============= DNS/网络排障工具（体积小，强烈建议保留） =============
 # bind-dig：验证 ADG/MosDNS/dnsmasq 三层解析（docs/02 全部验收命令都用它）
@@ -204,7 +123,7 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-attendedsysupgrade luci-i18n-attended
 # banip（基于 nftables 的 IP 黑名单，可订阅恶意 IP 表，注意 RAM）
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-banip banip"
 # pbr（策略路由，nft 版；比 mwan3 规则更适合"按域名/网段走指定 WAN"）
-CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-pbr"
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-pbr luci-i18n-pbr-zh-cn"
 # DDNS（IPv4+IPv6 双栈更新）
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-ddns luci-i18n-ddns-zh-cn"
 # 无线：多 AP 无缝漫游（dawn 与 usteer 二选一，别同时开）
@@ -218,6 +137,7 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-ddns luci-i18n-ddns-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-openclash luci-compat bash curl ca-bundle unzip"
 
 #===========================以下imm仓库内的软件==============================↓
+#CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-proto-ppp xl2tpd ppp ppp-mod-pppol2tp kmod-l2tp kmod-l2tp-ip kmod-pppol2tp"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-3cat-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-3ginfo-lite-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-acl-zh-cn"
