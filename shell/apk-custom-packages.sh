@@ -75,6 +75,8 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES nikki luci-app-nikki luci-i18n-nikki-zh-cn ip-
 # L2TPv2 客户端。运行时仍要建立 netifd 接口、路由及 Nikki 的节点绑定。
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES ppp-mod-pppoe"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-proto-ppp xl2tpd ppp ppp-mod-pppol2tp kmod-l2tp kmod-l2tp-ip kmod-pppol2tp"
+# ZRAM 压缩内存交换，为 AGH + Nikki 提供内存缓冲
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES zram-swap kmod-lib-lz4"
 
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-bonding kmod-vrf proto-bonding ip-full"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES iptables-nft ip6tables-nft"
