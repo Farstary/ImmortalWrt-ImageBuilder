@@ -86,32 +86,39 @@ fi
 # ============================================================
 # mwan3-nft (nftables 原生版) 手动集成
 # 架构: aarch64_cortex-a53 (红米AX6000 / MT7986)
-# 来源: https://github.com/dl12345/mwan3
+# LuCI 包架构无关，mwan3 核心包架构相关
 # ============================================================
-MWAN3_NFT_VERSION="3.6.12-1" # 请根据 releases 页面替换为最新稳定版
-LUCI_MWAN3_VERSION="3.6.10"  # luci-app-mwan3 的版本
+MWAN3_NFT_VERSION="3.6.12-1"
+LUCI_MWAN3_VERSION="26.999.3.6.10"   # 以 releases 页面实际文件名为准
 
 MWAN3_PKG_DIR="/home/build/immortalwrt/packages"
 mkdir -p "$MWAN3_PKG_DIR"
 
-# 下载核心包 mwan3 (架构相关)
 MWAN3_APK="mwan3-${MWAN3_NFT_VERSION}_openwrt-25.12_aarch64_cortex-a53.apk"
 MWAN3_URL="https://github.com/dl12345/mwan3/releases/download/v${MWAN3_NFT_VERSION}/${MWAN3_APK}"
 
-# 下载 LuCI 应用 (架构无关)
 LUCI_APK="luci-app-mwan3_${LUCI_MWAN3_VERSION}.apk"
-LUCI_URL="https://github.com/dl12345/luci-app-mwan3/releases/download/v${LUCI_MWAN3_VERSION}-1/${LUCI_APK}"
+LUCI_URL="https://github.com/dl12345/luci-app-mwan3/releases/download/v3.6.10-1/${LUCI_APK}"
 
-for pkg in "$MWAN3_APK" "$LUCI_APK"; do
-    url_var="${pkg%%-*}_URL"
-    if [ ! -s "$MWAN3_PKG_DIR/$pkg" ]; then
-        echo "正在下载 mwan3-nft 组件: $pkg"
-        if ! curl -fL --retry 3 -o "$MWAN3_PKG_DIR/$pkg" "${!url_var}"; then
-            echo "错误: 下载失败 $pkg"
-            exit 1
-        fi
+# 显式下载，不走变量间接引用，避免大小写问题
+for spec in "MWAN3_URL=$MWAN3_URL" "LUCI_URL=$LUCI_URL"; do
+    url="${spec#*=}"
+    pkg="${url##*/}"
+    target="$MWAN3_PKG_DIR/$pkg"
+
+    if [ -s "$target" ]; then
+        echo "已存在，跳过: $pkg"
+        continue
+    fi
+
+    echo "正在下载 mwan3-nft 组件: $pkg"
+    if ! curl -fL --retry 3 --connect-timeout 15 --max-time 180 -o "$target" "$url"; then
+        echo "错误: 下载失败 $pkg"
+        echo "请手动检查 URL 是否有效: $url"
+        exit 1
     fi
 done
+
 echo "✅ mwan3-nft apk 已就绪"
 
 # yml 传入的路由器型号 PROFILE
