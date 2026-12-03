@@ -78,14 +78,6 @@ CUSTOM_PACKAGES="$CUSTOM_PACKAGES ppp-mod-pppoe"
 # ZRAM 压缩内存交换，为 AGH + Nikki 提供内存缓冲
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES zram-swap kmod-lib-lz4"
 
-#单线多拨场景（mwan3）
-#CUSTOM_PACKAGES="$CUSTOM_PACKAGES mwan3 luci-app-mwan3 luci-i18n-mwan3-zh-cn kmod-macvlan"
-#CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-bonding kmod-vrf proto-bonding ip-full"
-#CUSTOM_PACKAGES="$CUSTOM_PACKAGES iptables-nft ip6tables-nft"
-
-#单线多拨场景（mwan3-nft）
-# 由 apk-custom-packages.sh 下载到 packages/ 目录的本地包
-PACKAGES="$PACKAGES luci-app-mwan3"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-macvlan"
 
 # BBR（保留，25.12 建议显式带上 fq 调度器）
